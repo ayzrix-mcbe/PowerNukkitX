@@ -10,6 +10,7 @@ import org.powernukkitx.form.response.ElementResponse;
 import org.powernukkitx.utils.JSONUtils;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import lombok.Getter;
@@ -210,39 +211,64 @@ public class CustomForm extends Form<CustomResponse> {
 
         CustomResponse response = new CustomResponse();
 
-        List<String> elementResponses = JSONUtils.from(formData, LIST_STRING_TYPE);
+        List<String> elementResponses;
+        try {
+            elementResponses = JSONUtils.from(formData, LIST_STRING_TYPE);
+        } catch (JsonParseException e) {
+            this.supplyClosed(player);
+            return null;
+        }
 
-        for (int i = 0, responseSize = elementResponses.size(); i < responseSize; i++) {
-            if (i >= this.elements.size()) {
-                break;
-            }
+        if (elementResponses == null) {
+            this.supplyClosed(player);
+            return null;
+        }
 
-            String responseData = elementResponses.get(i);
-            ElementCustom element = this.elements.get(i);
-
-            Object elementResponse = null;
-
-            switch (element) {
-                case ElementDropdown dropdown -> {
-                    int index = Integer.parseInt(responseData);
-                    String option = dropdown.options().get(index);
-                    elementResponse = new ElementResponse(index, option);
+        try {
+            for (int i = 0, responseSize = elementResponses.size(); i < responseSize; i++) {
+                if (i >= this.elements.size()) {
+                    break;
                 }
-                case ElementInput input -> elementResponse = responseData;
-                case ElementSlider slider -> elementResponse = Float.parseFloat(responseData);
-                case ElementStepSlider stepSlider -> {
-                    int index = Integer.parseInt(responseData);
-                    String step = stepSlider.steps().get(index);
-                    elementResponse = new ElementResponse(index, step);
-                }
-                case ElementToggle toggle -> elementResponse = Boolean.parseBoolean(responseData);
-                case ElementDivider divider -> elementResponse = divider.text();
-                case ElementHeader header -> elementResponse = header.text();
-                case ElementLabel label -> elementResponse = label.text();
-                default -> {}
-            }
 
-            response.setResponse(i, elementResponse);
+                String responseData = elementResponses.get(i);
+                ElementCustom element = this.elements.get(i);
+
+                Object elementResponse = null;
+
+                switch (element) {
+                    case ElementDropdown dropdown -> {
+                        int index = Integer.parseInt(responseData);
+                        String option = dropdown.options().get(index);
+                        elementResponse = new ElementResponse(index, option);
+                    }
+                    case ElementInput input -> elementResponse = responseData;
+                    case ElementSlider slider -> {
+                        if (responseData == null) {
+                            throw new IllegalArgumentException("Missing slider value");
+                        }
+                        float value = Float.parseFloat(responseData);
+                        if (!Float.isFinite(value) || value < slider.min() || value > slider.max()) {
+                            throw new IllegalArgumentException("Slider value out of range: " + value);
+                        }
+                        elementResponse = value;
+                    }
+                    case ElementStepSlider stepSlider -> {
+                        int index = Integer.parseInt(responseData);
+                        String step = stepSlider.steps().get(index);
+                        elementResponse = new ElementResponse(index, step);
+                    }
+                    case ElementToggle toggle -> elementResponse = Boolean.parseBoolean(responseData);
+                    case ElementDivider divider -> elementResponse = divider.text();
+                    case ElementHeader header -> elementResponse = header.text();
+                    case ElementLabel label -> elementResponse = label.text();
+                    default -> {}
+                }
+
+                response.setResponse(i, elementResponse);
+            }
+        } catch (IndexOutOfBoundsException | IllegalArgumentException e) {
+            this.supplyClosed(player);
+            return null;
         }
 
         this.supplySubmitted(player, response);

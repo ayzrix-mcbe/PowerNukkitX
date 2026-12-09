@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class ServerMovementValidatorTest {
 
@@ -111,6 +112,18 @@ class ServerMovementValidatorTest {
         consumeBurst();
         doReturn(1000).when(server).getTick();
         assertFalse(validator.isValid(new Location(0.1, 64, 0)));
+    }
+
+    @Test
+    void expiresSpinAttacksAndTheirMovementGrace() {
+        doReturn(true).when(player).isSpinAttacking();
+        assertTrue(validator.isValid(new Location(3, 64, 0)));
+        doReturn(131).when(server).getTick();
+        assertTrue(validator.isValid(new Location(3, 64, 0)));
+        verify(player).setSpinAttacking(false);
+        doReturn(false).when(player).isSpinAttacking();
+        doReturn(171).when(server).getTick();
+        assertFalse(validator.isValid(new Location(3, 64, 0)));
     }
 
     private void consumeBurst() {

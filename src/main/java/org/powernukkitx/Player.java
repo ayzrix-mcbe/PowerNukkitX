@@ -129,6 +129,7 @@ import org.powernukkitx.inventory.CreativeOutputInventory;
 import org.powernukkitx.inventory.EntityHandItem;
 import org.powernukkitx.inventory.HumanInventory;
 import org.powernukkitx.inventory.Inventory;
+import org.powernukkitx.inventory.InventoryHolder;
 import org.powernukkitx.inventory.PlayerCursorInventory;
 import org.powernukkitx.inventory.StructBlockInventory;
 import org.powernukkitx.inventory.fake.FakeInventory;
@@ -248,6 +249,8 @@ public class Player extends EntityHuman implements CommandSender, ChunkLoader, I
     private static final double SURVIVAL_BLOCK_REACH = 7;
     private static final long POST_TELEPORT_GRACE_MS = 1000L;
     private static final double BREAK_TIME_RATIO = 0.8;
+    private static final double MAX_CONTAINER_DISTANCE = 10.0;
+    private static final double MAX_CREATIVE_CONTAINER_DISTANCE = 16.0;
     private static final long BREAK_TIME_TOLERANCE_MS = 150L;
     private static final int INITIAL_CHUNK_RADIUS = 4;
     private static final int MIN_CLIENT_REQUESTED_CHUNK_RADIUS = 5;
@@ -808,6 +811,22 @@ public class Player extends EntityHuman implements CommandSender, ChunkLoader, I
         this.server.getPluginManager().callEvent(event);
         if (event.isKick()) {
             this.kick(PlayerKickEvent.Reason.UNKNOWN, "Invalid action: " + type);
+        }
+    }
+
+    private void closeDistantWindow() {
+        Optional<Inventory> topWindow = this.getTopWindow();
+        if (topWindow.isEmpty() || topWindow.get() instanceof FakeInventory) {
+            return;
+        }
+        Inventory window = topWindow.get();
+        InventoryHolder holder = window.getHolder();
+        if (holder == null || holder == this || holder == this.riding || holder.getLevel() == null) {
+            return;
+        }
+        double maxDistance = this.isCreative() ? MAX_CREATIVE_CONTAINER_DISTANCE : MAX_CONTAINER_DISTANCE;
+        if (holder.getLevel() != this.level || this.distanceSquared(holder.getVector3()) > maxDistance * maxDistance) {
+            this.removeWindow(window);
         }
     }
 
@@ -3938,6 +3957,8 @@ public class Player extends EntityHuman implements CommandSender, ChunkLoader, I
             while (!this.clientMovements.isEmpty()) {
                 this.handleMovement(this.clientMovements.poll());
             }
+
+            this.closeDistantWindow();
 
             if (!this.isSpectator()) {
                 this.checkNearEntities();

@@ -69,6 +69,9 @@ public class CraftRecipeOptionalProcessor implements ItemStackRequestActionProce
             // the anvil takes its inputs itself, the consume actions that follow only get acknowledged
             context.markServerConsumed(ContainerEnumName.ANVIL_INPUT_CONTAINER, ContainerEnumName.ANVIL_MATERIAL_CONTAINER);
             AnvilResult anvilResult = updateAnvilResult(player, anvilInventory, filterString);
+            if (anvilResult != null && !player.isCreative() && player.getExperienceLevel() < anvilResult.cost()) {
+                return context.error();
+            }
             if (anvilResult != null) {
                 player.getCreativeOutputInventory().setItem(anvilResult.result());
                 if (!player.isCreative()) {

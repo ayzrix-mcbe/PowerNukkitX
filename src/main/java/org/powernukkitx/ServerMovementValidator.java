@@ -22,6 +22,7 @@ final class ServerMovementValidator {
     private static final double MAX_MOVEMENT_CREDIT = 20.0;
     private static final int SERVER_MOTION_GRACE_TICKS = 40;
     private static final int SURFACE_GRACE_TICKS = 20;
+    private static final int MAX_SPIN_ATTACK_TICKS = 30;
 
     private static final Set<String> ICE = Set.of(BlockID.ICE, BlockID.PACKED_ICE, BlockID.BLUE_ICE, BlockID.FROSTED_ICE);
     private static final Set<String> LIFTING = Set.of(BlockID.SLIME, BlockID.BUBBLE_COLUMN, BlockID.HONEY_BLOCK, BlockID.SCAFFOLDING, BlockID.POWDER_SNOW);
@@ -35,6 +36,7 @@ final class ServerMovementValidator {
     private int lastIceTick = Integer.MIN_VALUE / 2;
     private int lastFreeMoveTick = Integer.MIN_VALUE / 2;
     private double groundY = Double.NaN;
+    private int spinAttackStartTick = -1;
 
     ServerMovementValidator(Player player) {
         this(player, System::nanoTime);
@@ -98,13 +100,29 @@ final class ServerMovementValidator {
         Player p = this.player;
         if (p.isCreative() || p.isSpectator() || p.getAllowFlight()
                 || p.getAdventureSettings().get(AdventureSettings.Type.FLYING)
-                || p.isGliding() || p.isSpinAttacking() || p.getRiding() != null
+                || p.isGliding() || isSpinAttackExempt(now) || p.getRiding() != null
                 || p.isInTeleportGrace() || p.hasEffect(EffectType.LEVITATION)) {
             this.lastFreeMoveTick = now;
             return true;
         }
         return now - this.lastServerMotionTick <= SERVER_MOTION_GRACE_TICKS
                 || now - this.lastFreeMoveTick <= SERVER_MOTION_GRACE_TICKS;
+    }
+
+    private boolean isSpinAttackExempt(int now) {
+        if (!this.player.isSpinAttacking()) {
+            this.spinAttackStartTick = -1;
+            return false;
+        }
+        if (this.spinAttackStartTick < 0) {
+            this.spinAttackStartTick = now;
+        }
+        if (now - this.spinAttackStartTick > MAX_SPIN_ATTACK_TICKS) {
+            this.player.setSpinAttacking(false);
+            this.spinAttackStartTick = -1;
+            return false;
+        }
+        return true;
     }
 
     private void scanSurroundings(int now) {

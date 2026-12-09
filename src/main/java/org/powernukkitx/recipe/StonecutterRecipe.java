@@ -43,9 +43,28 @@ public class StonecutterRecipe extends CraftingRecipe {
         return ingredients.getFirst().toItem().clone();
     }
 
+    /**
+     * Requires exactly one occupied input slot matching this recipe's ingredient type and metadata.
+     * Empty slots are ignored; ingredient quantities are checked when the crafting request is consumed.
+     *
+     * @param input non-null crafting grid
+     * @return whether the grid contains only the matching ingredient
+     */
     @Override
     public boolean match(Input input) {
-        return true;
+        Item found = null;
+        for (Item[] row : input.getData()) {
+            for (Item item : row) {
+                if (item == null || item.isNull()) {
+                    continue;
+                }
+                if (found != null) {
+                    return false;
+                }
+                found = item;
+            }
+        }
+        return found != null && this.ingredients.getFirst().match(found);
     }
 
     @Override

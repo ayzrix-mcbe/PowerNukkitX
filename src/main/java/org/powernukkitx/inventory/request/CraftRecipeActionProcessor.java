@@ -9,6 +9,7 @@ import org.powernukkitx.inventory.EnchantInventory;
 import org.powernukkitx.inventory.InputInventory;
 import org.powernukkitx.inventory.Inventory;
 import org.powernukkitx.inventory.SmithingInventory;
+import org.powernukkitx.inventory.StonecutterInventory;
 import org.powernukkitx.inventory.TradeInventory;
 import org.powernukkitx.item.Item;
 import org.powernukkitx.item.ItemBanner;
@@ -23,6 +24,7 @@ import org.powernukkitx.recipe.Recipe;
 import org.powernukkitx.recipe.ShapedRecipe;
 import org.powernukkitx.recipe.ShapelessRecipe;
 import org.powernukkitx.recipe.SmithingTransformRecipe;
+import org.powernukkitx.recipe.StonecutterRecipe;
 import org.powernukkitx.recipe.UserDataShapelessRecipe;
 import org.powernukkitx.recipe.SmithingTrimRecipe;
 import org.powernukkitx.recipe.descriptor.DefaultDescriptor;
@@ -286,6 +288,9 @@ public class CraftRecipeActionProcessor implements ItemStackRequestActionProcess
         if (recipe == null) {
             log.debug("Rejecting craft request for unknown recipe network id {} (recipe registry {})",
                     action.getRecipeNetId().getRawId(), Registries.RECIPE.isEnabled() ? "enabled" : "disabled");
+            return context.error();
+        }
+        if (recipe instanceof StonecutterRecipe && !(craft instanceof StonecutterInventory)) {
             return context.error();
         }
         Input input = craft.getInput();

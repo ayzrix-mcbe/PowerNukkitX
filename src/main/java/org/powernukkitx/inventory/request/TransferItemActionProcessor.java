@@ -84,6 +84,14 @@ public abstract class TransferItemActionProcessor<T extends TransferItemStackReq
         }
 
         var destItem = destination.getUnclonedItem(destinationSlot);
+        if (destinationSlotType == ContainerEnumName.ARMOR_CONTAINER) {
+            Item placed = sourItem.clone();
+            placed.setCount(count);
+            if (!destItem.isNull() || !ArmorSlotRules.accepts(destinationSlot, placed)) {
+                log.debug("{} tried to put {} into armor slot {}", player.getName(), sourItem.getId(), destinationSlot);
+                return context.error();
+            }
+        }
         if (!destItem.isNull() && !destItem.equals(sourItem, true, true)) {
             log.warn("transfer an item to a slot that has a different item is not allowed");
             return context.error();

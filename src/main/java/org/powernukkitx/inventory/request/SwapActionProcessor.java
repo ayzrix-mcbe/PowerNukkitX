@@ -70,6 +70,11 @@ public class SwapActionProcessor implements ItemStackRequestActionProcessor<Swap
             log.warn("mismatch stack network id!");
             return context.error();
         }
+        if ((destinationSlotType == ContainerEnumName.ARMOR_CONTAINER && !ArmorSlotRules.accepts(destinationSlot, sourceItem))
+                || (sourceSlotType == ContainerEnumName.ARMOR_CONTAINER && !ArmorSlotRules.accepts(sourceSlot, destinationItem))) {
+            log.debug("{} tried to swap an invalid item into an armor slot", player.getName());
+            return context.error();
+        }
         if (!destination.setItem(destinationSlot, sourceItem, false)) {
             return context.error();
         }
