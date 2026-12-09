@@ -418,6 +418,10 @@ public class InventoryTransactionHandler implements PacketHandler<InventoryTrans
                     return;
                 }
                 player.resetInventory();
+                if (!player.canCompleteBlockBreak(blockVector)) {
+                    player.rejectBlockBreak(blockVector);
+                    return;
+                }
                 Item i = player.getInventory().getItemInMainHand();
                 Item oldItem = i.clone();
                 if (player.isSurvival() || player.isAdventure()) {

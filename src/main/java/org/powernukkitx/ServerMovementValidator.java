@@ -10,6 +10,7 @@ import org.powernukkitx.level.Location;
 import org.powernukkitx.math.BlockFace;
 
 import java.util.Set;
+import java.util.function.LongSupplier;
 
 final class ServerMovementValidator {
 
@@ -18,7 +19,7 @@ final class ServerMovementValidator {
     private static final double ICE_MULTIPLIER = 2.6;
     private static final double BASE_JUMP_HEIGHT = 1.35;
     private static final double JUMP_BOOST_HEIGHT_PER_LEVEL = 0.75;
-    private static final int MAX_CATCH_UP_TICKS = 10;
+    private static final double MAX_MOVEMENT_CREDIT = 20.0;
     private static final int SERVER_MOTION_GRACE_TICKS = 40;
     private static final int SURFACE_GRACE_TICKS = 20;
 
@@ -26,7 +27,9 @@ final class ServerMovementValidator {
     private static final Set<String> LIFTING = Set.of(BlockID.SLIME, BlockID.BUBBLE_COLUMN, BlockID.HONEY_BLOCK, BlockID.SCAFFOLDING, BlockID.POWDER_SNOW);
 
     private final Player player;
-    private int lastCheckTick = -1;
+    private final LongSupplier nanoTime;
+    private long lastCreditNanos;
+    private double movementCredit = MAX_MOVEMENT_CREDIT;
     private int lastServerMotionTick = Integer.MIN_VALUE / 2;
     private int lastLiftingTick = Integer.MIN_VALUE / 2;
     private int lastIceTick = Integer.MIN_VALUE / 2;
@@ -34,7 +37,13 @@ final class ServerMovementValidator {
     private double groundY = Double.NaN;
 
     ServerMovementValidator(Player player) {
+        this(player, System::nanoTime);
+    }
+
+    ServerMovementValidator(Player player, LongSupplier nanoTime) {
         this.player = player;
+        this.nanoTime = nanoTime;
+        this.lastCreditNanos = nanoTime.getAsLong();
     }
 
     void onServerMotion() {
@@ -43,8 +52,7 @@ final class ServerMovementValidator {
 
     boolean isValid(Location to) {
         int now = tick();
-        int elapsed = this.lastCheckTick < 0 ? 1 : Math.max(1, Math.min(now - this.lastCheckTick, MAX_CATCH_UP_TICKS));
-        this.lastCheckTick = now;
+        boolean timerValid = consumeMovementCredit();
 
         scanSurroundings(now);
 
@@ -57,16 +65,32 @@ final class ServerMovementValidator {
             return true;
         }
 
+        if (!timerValid) {
+            return false;
+        }
+
         double dx = to.x - this.player.x;
         double dz = to.z - this.player.z;
         double horizontal = Math.sqrt(dx * dx + dz * dz);
-        if (horizontal > maxHorizontalPerTick(now) * elapsed) {
+        if (horizontal > maxHorizontalPerTick(now)) {
             return false;
         }
 
         if (to.y > this.player.y && !this.player.isOnGround() && now - this.lastLiftingTick > SURFACE_GRACE_TICKS) {
             return to.y - this.groundY <= maxJumpHeight();
         }
+        return true;
+    }
+
+    private boolean consumeMovementCredit() {
+        long nowNanos = this.nanoTime.getAsLong();
+        this.movementCredit = Math.min(MAX_MOVEMENT_CREDIT, this.movementCredit
+                + (nowNanos - this.lastCreditNanos) / (double) this.player.getServer().getNanosPerTick());
+        this.lastCreditNanos = nowNanos;
+        if (this.movementCredit < 1.0) {
+            return false;
+        }
+        this.movementCredit -= 1.0;
         return true;
     }
 

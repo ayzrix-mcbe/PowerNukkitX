@@ -201,6 +201,10 @@ public class PlayerAuthInputHandler implements PacketHandler<PlayerAuthInputPack
             ride.getRideJumping().set(player.getLevel().getTick());
         }
 
+        if (!holder.getPlayerHandle().packetRateLimiter.tryMovement()) {
+            return;
+        }
+
         Vector3 clientPosition = Vector3.fromNetwork(packet.getPosition()).subtract(0, player.getBaseOffset(), 0);
         float yaw = packet.getPlayerRotation().getY() % 360;
         float pitch = packet.getPlayerRotation().getX() % 360;

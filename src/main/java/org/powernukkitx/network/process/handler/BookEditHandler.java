@@ -20,6 +20,8 @@ import org.cloudburstmc.protocol.bedrock.packet.BookEditPacket;
 @Slf4j
 public class BookEditHandler implements PacketHandler<BookEditPacket> {
 
+    private static final int MAX_TITLE_LENGTH = 64;
+
     @Override
     public void handle(BookEditPacket packet, PlayerSessionHolder holder, Server server) {
         final PlayerHandle playerHandle = holder.getPlayerHandle();
@@ -83,12 +85,13 @@ public class BookEditHandler implements PacketHandler<BookEditPacket> {
                 break;
             case FINALIZE:
                 final BookEditAction.Finalize finalize = (BookEditAction.Finalize) action;
-                if (finalize.getTitle() == null || finalize.getAuthor() == null || finalize.getXuid() == null || finalize.getTitle().length() > 64 || finalize.getAuthor().length() > 64 || finalize.getXuid().length() > 64) {
-                    log.debug("{}: Invalid BookEditPacket action SIGN_BOOK: title/author/xuid is too long", playerHandle.getUsername());
+                if (finalize.getTitle() == null || finalize.getTitle().isBlank() || finalize.getTitle().length() > MAX_TITLE_LENGTH) {
+                    log.debug("{}: Invalid BookEditPacket action SIGN_BOOK: invalid title", playerHandle.getUsername());
                     return;
                 }
                 newBook = Item.get(Item.WRITTEN_BOOK, 0, 1, oldBook.getNbtBytes());
-                success = ((ItemWrittenBook) newBook).signBook(finalize.getTitle(), finalize.getAuthor(), finalize.getXuid(), ItemWrittenBook.GENERATION_ORIGINAL);
+                String xuid = player.getXUID() == null ? "" : player.getXUID();
+                success = ((ItemWrittenBook) newBook).signBook(finalize.getTitle(), player.getName(), xuid, ItemWrittenBook.GENERATION_ORIGINAL);
                 break;
             default:
                 return;
